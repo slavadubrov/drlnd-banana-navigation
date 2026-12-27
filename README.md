@@ -4,6 +4,15 @@
 
 # Project 1: Navigation
 
+![Learn which objects to collect in Unity. Observations, q network, policy.](docs/workflow.svg)
+
+Use uv and Python 3.14 for the local agent checks. The archived Unity environment and pretrained weights need the original setup below.
+
+```sh
+make setup
+make test
+```
+
 ## Introduction
 
 For this project, I have trained an agent to navigate (and collect bananas!) in a large, square world.  
@@ -76,4 +85,3 @@ python -m ipykernel install --user --name drlnd --display-name "drlnd"
 5. Before running code in a notebook, change the kernel to match the `drlnd` environment by using the drop-down `Kernel` menu. 
 
 6. After activating drlnd env run `source ./install.sh` for synchronizing with my env.
-

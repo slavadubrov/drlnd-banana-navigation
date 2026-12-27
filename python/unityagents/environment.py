@@ -5,6 +5,7 @@ import logging
 import numpy as np
 import os
 import subprocess
+from typing import Tuple
 
 from .brain import BrainInfo, BrainParameters, AllBrainInfo
 from .exception import UnityEnvironmentException, UnityActionException, UnityTimeOutException
@@ -434,7 +435,7 @@ class UnityEnvironment(object):
             s = np.reshape(s, [s.shape[0], s.shape[1], 1])
         return s
 
-    def _get_state(self, output: UnityRLOutput) -> (AllBrainInfo, bool):
+    def _get_state(self, output: UnityRLOutput) -> Tuple[AllBrainInfo, bool]:
         """
         Collects experience information from all external brains in environment at current step.
         :return: a dictionary of BrainInfo objects.

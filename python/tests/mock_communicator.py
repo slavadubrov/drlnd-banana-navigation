@@ -1,8 +1,13 @@
-
+from communicator_objects import (
+    AgentInfoProto,
+    BrainParametersProto,
+    ResolutionProto,
+    UnityInput,
+    UnityOutput,
+    UnityRLInitializationOutput,
+    UnityRLOutput,
+)
 from unityagents.communicator import Communicator
-from communicator_objects import UnityMessage, UnityOutput, UnityInput,\
-    ResolutionProto, BrainParametersProto, UnityRLInitializationOutput,\
-    AgentInfoProto, UnityRLOutput
 
 
 class MockCommunicator(Communicator):
@@ -19,10 +24,10 @@ class MockCommunicator(Communicator):
         self.has_been_closed = False
 
     def initialize(self, inputs: UnityInput) -> UnityOutput:
-        resolutions = [ResolutionProto(
-            width=30,
-            height=40,
-            gray_scale=False) for i in range(self.visual_inputs)]
+        resolutions = [
+            ResolutionProto(width=30, height=40, gray_scale=False)
+            for i in range(self.visual_inputs)
+        ]
         bp = BrainParametersProto(
             vector_observation_size=3,
             num_stacked_vector_observations=2,
@@ -32,17 +37,12 @@ class MockCommunicator(Communicator):
             vector_action_space_type=int(not self.is_discrete),
             vector_observation_space_type=1,
             brain_name="RealFakeBrain",
-            brain_type=2
+            brain_type=2,
         )
         rl_init = UnityRLInitializationOutput(
-            name="RealFakeAcademy",
-            version="API-4",
-            log_path="",
-            brain_parameters=[bp]
+            name="RealFakeAcademy", version="API-4", log_path="", brain_parameters=[bp]
         )
-        return UnityOutput(
-            rl_initialization_output=rl_init
-        )
+        return UnityOutput(rl_initialization_output=rl_init)
 
     def exchange(self, inputs: UnityInput) -> UnityOutput:
         dict_agent_info = {}
@@ -62,22 +62,24 @@ class MockCommunicator(Communicator):
                     memories=[],
                     done=(i == 2),
                     max_step_reached=False,
-                    id=i
-                ))
-        dict_agent_info["RealFakeBrain"] = \
-            UnityRLOutput.ListAgentInfoProto(value=list_agent_info)
+                    id=i,
+                )
+            )
+        dict_agent_info["RealFakeBrain"] = UnityRLOutput.ListAgentInfoProto(
+            value=list_agent_info
+        )
         global_done = False
         try:
-            global_done = (inputs.rl_input.agent_actions["RealFakeBrain"].value[0].vector_actions[0] == -1)
-        except:
-            pass
-        result = UnityRLOutput(
-            global_done=global_done,
-            agentInfos=dict_agent_info
-        )
-        return UnityOutput(
-            rl_output=result
-        )
+            global_done = (
+                inputs.rl_input.agent_actions["RealFakeBrain"]
+                .value[0]
+                .vector_actions[0]
+                == -1
+            )
+        except (IndexError, KeyError):
+            global_done = False
+        result = UnityRLOutput(global_done=global_done, agentInfos=dict_agent_info)
+        return UnityOutput(rl_output=result)
 
     def close(self):
         """

@@ -4,6 +4,17 @@
 
 # Project 1: Navigation
 
+![Learn which objects to collect in Unity. Observations, q network, policy.](docs/workflow.svg)
+
+Use uv and Python 3.14 for the local agent checks. The local tests run without Unity.
+
+```sh
+make setup
+make test
+```
+
+The lockfile temporarily pins Pillow to an [upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08). Building it from source requires Git, a C compiler and the libjpeg and zlib development headers.
+
 ## Introduction
 
 For this project, I have trained an agent to navigate (and collect bananas!) in a large, square world.  
@@ -38,42 +49,10 @@ The task is episodic, and in order to solve the environment, your agent must get
 
 Follow the instructions in `Navigation.ipynb` to find my code for training the agent!
 
-## Dependencies
+### Unity and archived dependencies
 
-To set up your python environment to run the code in this repository, follow the instructions below.
+The notebook needs the Unity executable and the updated `unityagents` 0.4 client included in `make setup`. Set the executable path in the notebook before starting a session. The agent checks run offline. The optional Udacity keep-alive only runs when you supply `UDACITY_KEEP_ALIVE_TOKEN` in a hosted workspace.
 
-1. Create (and activate) a new environment with Python 3.6.
+The separate behavior cloning and PPO trainers use TensorFlow through its v1 compatibility API. Their h5py dependency has no Python 3.14 wheel. Run `make test-trainers` for their Python 3.12 tests. The DQN agent and Unity client run on Python 3.14.
 
-	- __Linux__ or __Mac__: 
-	```bash
-	conda create --name drlnd python=3.6
-	source activate drlnd
-	```
-	- __Windows__: 
-	```bash
-	conda create --name drlnd python=3.6 
-	activate drlnd
-	```
-	
-2. Follow the instructions in [this repository](https://github.com/openai/gym) to perform a minimal install of OpenAI gym.  
-	- Next, install the **classic control** environment group by following the instructions [here](https://github.com/openai/gym#classic-control).
-	- Then, install the **box2d** environment group by following the instructions [here](https://github.com/openai/gym#box2d).
-	
-3. Clone the repository (if you haven't already!), and navigate to the `python/` folder.  Then, install several dependencies.
-
-```bash
-git clone https://github.com/udacity/deep-reinforcement-learning.git
-cd deep-reinforcement-learning/python
-pip install .
-```
-
-4. Create an [IPython kernel](http://ipython.readthedocs.io/en/stable/install/kernel_install.html) for the `drlnd` environment.  
-
-```bash
-python -m ipykernel install --user --name drlnd --display-name "drlnd"
-```
-
-5. Before running code in a notebook, change the kernel to match the `drlnd` environment by using the drop-down `Kernel` menu. 
-
-6. After activating drlnd env run `source ./install.sh` for synchronizing with my env.
-
+The [original instructions](https://github.com/slavadubrov/drlnd-banana-navigation/blob/2dc1a65a38c3a05e23d795d8e78476c2aceacb10/README.md) and [pinned packages](https://github.com/slavadubrov/drlnd-banana-navigation/blob/2dc1a65a38c3a05e23d795d8e78476c2aceacb10/requirements.txt) describe the archived Python 3.6 environment. Those packages are obsolete. Use the linked revision in an isolated environment if you need to inspect that version. The current `requirements.txt` comes from `uv.lock`.

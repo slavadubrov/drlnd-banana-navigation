@@ -1,5 +1,4 @@
 import numpy as np
-
 from unityagents.exception import UnityException
 
 
@@ -7,7 +6,6 @@ class BufferException(UnityException):
     """
     Related to errors with the Buffer.
     """
-    pass
 
 
 class Buffer(dict):
@@ -59,54 +57,30 @@ class Buffer(dict):
                 sequential=True gives [[0,a],[b,c],[d,e]]. If sequential=False gives
                 [[a,b],[b,c],[c,d],[d,e]]
                 """
+                if training_length is None:
+                    training_length = 1
+                if training_length <= 0:
+                    raise BufferException("Training length must be positive.")
+                stride = training_length if sequential else 1
+                capacity = (
+                    (len(self) + training_length - 1) // training_length
+                    if sequential
+                    else max(len(self) - training_length + 1, 0)
+                )
+                size = capacity if batch_size is None else batch_size
+                if not 0 <= size <= capacity:
+                    raise BufferException("Batch size is outside the available range.")
                 if training_length == 1:
-                    # When the training length is 1, the method returns a list of elements,
-                    # not a list of sequences of elements.
-                    if batch_size is None:
-                        # If batch_size is None : All the elements of the AgentBufferField are returned.
-                        return np.array(self)
-                    else:
-                        # return the batch_size last elements
-                        if batch_size > len(self):
-                            raise BufferException("Batch size requested is too large")
-                        return np.array(self[-batch_size:])
-                else:
-                    # The training_length is not None, the method returns a list of SEQUENCES of elements
-                    if not sequential:
-                        # The sequences will have overlapping elements
-                        if batch_size is None:
-                            # retrieve the maximum number of elements
-                            batch_size = len(self) - training_length + 1
-                        # The number of sequences of length training_length taken from a list of len(self) elements
-                        # with overlapping is equal to batch_size
-                        if (len(self) - training_length + 1) < batch_size:
-                            raise BufferException("The batch size and training length requested for get_batch where"
-                                                  " too large given the current number of data points.")
-                        tmp_list = []
-                        for end in range(len(self) - batch_size + 1, len(self) + 1):
-                            tmp_list += [np.array(self[end - training_length:end])]
-                        return np.array(tmp_list)
-                    if sequential:
-                        # The sequences will not have overlapping elements (this involves padding)
-                        leftover = len(self) % training_length
-                        # leftover is the number of elements in the first sequence (this sequence might need 0 padding)
-                        if batch_size is None:
-                            # retrieve the maximum number of elements
-                            batch_size = len(self) // training_length + 1 * (leftover != 0)
-                        # The maximum number of sequences taken from a list of length len(self) without overlapping
-                        # with padding is equal to batch_size
-                        if batch_size > (len(self) // training_length + 1 * (leftover != 0)):
-                            raise BufferException("The batch size and training length requested for get_batch where"
-                                                  " too large given the current number of data points.")
-                        tmp_list = []
-                        padding = np.array(self[-1]) * 0
-                        # The padding is made with zeros and its shape is given by the shape of the last element
-                        for end in range(len(self), len(self) % training_length, -training_length)[:batch_size]:
-                            tmp_list += [np.array(self[end - training_length:end])]
-                        if (leftover != 0) and (len(tmp_list) < batch_size):
-                            tmp_list += [np.array([padding] * (training_length - leftover) + self[:leftover])]
-                        tmp_list.reverse()
-                        return np.array(tmp_list)
+                    return np.array(self[len(self) - size :])
+                ends = range(len(self) - (size - 1) * stride, len(self) + 1, stride)
+                return np.array([self._window(end, training_length) for end in ends])
+
+            def _window(self, end, length):
+                start = end - length
+                if start >= 0:
+                    return self[start:end]
+                padding = np.zeros_like(self[-1])
+                return [padding] * (-start) + self[:end]
 
             def reset_field(self):
                 """
@@ -117,10 +91,10 @@ class Buffer(dict):
         def __init__(self):
             self.last_brain_info = None
             self.last_take_action_outputs = None
-            super(Buffer.AgentBuffer, self).__init__()
+            super().__init__()
 
         def __str__(self):
-            return ", ".join(["'{0}' : {1}".format(k, str(self[k])) for k in self.keys()])
+            return ", ".join([f"'{k}' : {self[k]!s}" for k in self.keys()])
 
         def reset_agent(self):
             """
@@ -134,7 +108,7 @@ class Buffer(dict):
         def __getitem__(self, key):
             if key not in self.keys():
                 self[key] = self.AgentBufferField()
-            return super(Buffer.AgentBuffer, self).__getitem__(key)
+            return super().__getitem__(key)
 
         def check_length(self, key_list):
             """
@@ -163,7 +137,9 @@ class Buffer(dict):
             if key_list is None:
                 key_list = list(self.keys())
             if not self.check_length(key_list):
-                raise BufferException("Unable to shuffle if the fields are not of same length")
+                raise BufferException(
+                    "Unable to shuffle if the fields are not of same length"
+                )
             s = np.arange(len(self[key_list[0]]))
             np.random.shuffle(s)
             for key in key_list:
@@ -171,18 +147,18 @@ class Buffer(dict):
 
     def __init__(self):
         self.update_buffer = self.AgentBuffer()
-        super(Buffer, self).__init__()
+        super().__init__()
 
     def __str__(self):
-        return "update buffer :\n\t{0}\nlocal_buffers :\n{1}".format(str(self.update_buffer),
-                                                                     '\n'.join(
-                                                                         ['\tagent {0} :{1}'.format(k, str(self[k])) for
-                                                                          k in self.keys()]))
+        return "update buffer :\n\t{}\nlocal_buffers :\n{}".format(
+            str(self.update_buffer),
+            "\n".join([f"\tagent {k} :{self[k]!s}" for k in self.keys()]),
+        )
 
     def __getitem__(self, key):
         if key not in self.keys():
             self[key] = self.AgentBuffer()
-        return super(Buffer, self).__getitem__(key)
+        return super().__getitem__(key)
 
     def reset_update_buffer(self):
         """
@@ -198,7 +174,9 @@ class Buffer(dict):
         for k in agent_ids:
             self[k].reset_agent()
 
-    def append_update_buffer(self, agent_id, key_list=None, batch_size=None, training_length=None):
+    def append_update_buffer(
+        self, agent_id, key_list=None, batch_size=None, training_length=None
+    ):
         """
         Appends the buffer of an agent to the update buffer.
         :param agent_id: The id of the agent which data will be appended
@@ -209,14 +187,19 @@ class Buffer(dict):
         if key_list is None:
             key_list = self[agent_id].keys()
         if not self[agent_id].check_length(key_list):
-            raise BufferException("The length of the fields {0} for agent {1} where not of same length"
-                                  .format(key_list, agent_id))
+            raise BufferException(
+                f"The length of the fields {key_list} for agent {agent_id} where not of same length"
+            )
         for field_key in key_list:
             self.update_buffer[field_key].extend(
-                self[agent_id][field_key].get_batch(batch_size=batch_size, training_length=training_length)
+                self[agent_id][field_key].get_batch(
+                    batch_size=batch_size, training_length=training_length
+                )
             )
 
-    def append_all_agent_batch_to_update_buffer(self, key_list=None, batch_size=None, training_length=None):
+    def append_all_agent_batch_to_update_buffer(
+        self, key_list=None, batch_size=None, training_length=None
+    ):
         """
         Appends the buffer of all agents to the update buffer.
         :param key_list: The fields that must be added. If None: all fields will be appended.

@@ -3,19 +3,20 @@
 # Launches unitytrainers for each External Brains in a Unity Environment
 
 import logging
-import numpy as np
 import os
 import re
-import tensorflow as tf
-import yaml
 
+import numpy as np
+import yaml
 from tensorflow.python.tools import freeze_graph
-from unitytrainers.ppo.trainer import PPOTrainer
-from unitytrainers.bc.trainer import BehavioralCloningTrainer
 from unityagents import UnityEnvironment, UnityEnvironmentException
 
+from unitytrainers.bc.trainer import BehavioralCloningTrainer
+from unitytrainers.ppo.trainer import PPOTrainer
+from unitytrainers.tf_compat import tf
 
-class TrainerController(object):
+
+class TrainerController:
     def __init__(
         self,
         env_path,
@@ -61,28 +62,19 @@ class TrainerController(object):
         # Recognize and use docker volume if one is passed as an argument
         if docker_target_name == "":
             self.docker_training = False
-            self.model_path = "./models/{run_id}".format(run_id=run_id)
+            self.model_path = f"./models/{run_id}"
             self.curriculum_file = curriculum_file
             self.summaries_dir = "./summaries"
         else:
             self.docker_training = True
-            self.model_path = "/{docker_target_name}/models/{run_id}".format(
-                docker_target_name=docker_target_name, run_id=run_id
-            )
+            self.model_path = f"/{docker_target_name}/models/{run_id}"
             if env_path is not None:
-                env_path = "/{docker_target_name}/{env_name}".format(
-                    docker_target_name=docker_target_name, env_name=env_path
-                )
+                env_path = f"/{docker_target_name}/{env_path}"
             if curriculum_file is None:
                 self.curriculum_file = None
             else:
-                self.curriculum_file = "/{docker_target_name}/{curriculum_file}".format(
-                    docker_target_name=docker_target_name,
-                    curriculum_file=curriculum_file,
-                )
-            self.summaries_dir = "/{docker_target_name}/summaries".format(
-                docker_target_name=docker_target_name
-            )
+                self.curriculum_file = f"/{docker_target_name}/{curriculum_file}"
+            self.summaries_dir = f"/{docker_target_name}/summaries"
         self.logger = logging.getLogger("unityagents")
         self.run_id = run_id
         self.save_freq = save_freq
@@ -135,20 +127,17 @@ class TrainerController(object):
     def _process_graph(self):
         nodes = []
         scopes = []
-        for brain_name in self.trainers.keys():
-            if self.trainers[brain_name].graph_scope is not None:
-                scope = self.trainers[brain_name].graph_scope + "/"
-                if scope == "/":
-                    scope = ""
-                scopes += [scope]
-                if self.trainers[brain_name].parameters["trainer"] == "imitation":
-                    nodes += [scope + x for x in ["action"]]
-                else:
-                    nodes += [
-                        scope + x for x in ["action", "value_estimate", "action_probs"]
-                    ]
-                if self.trainers[brain_name].parameters["use_recurrent"]:
-                    nodes += [scope + x for x in ["recurrent_out", "memory_size"]]
+        for trainer in self.trainers.values():
+            if trainer.graph_scope is None:
+                continue
+            scope = trainer.graph_scope + "/" if trainer.graph_scope else ""
+            scopes.append(scope)
+            outputs = ["action"]
+            if trainer.parameters["trainer"] != "imitation":
+                outputs.extend(["value_estimate", "action_probs"])
+            if trainer.parameters["use_recurrent"]:
+                outputs.extend(["recurrent_out", "memory_size"])
+            nodes.extend(scope + output for output in outputs)
         if len(scopes) > 1:
             self.logger.info("List of available scopes :")
             for scope in scopes:
@@ -210,8 +199,8 @@ class TrainerController(object):
                 )
             else:
                 trainer_parameters["graph_scope"] = ""
-                trainer_parameters["summary_path"] = "{basedir}/{name}".format(
-                    basedir=self.summaries_dir, name=str(self.run_id)
+                trainer_parameters["summary_path"] = (
+                    f"{self.summaries_dir}/{self.run_id!s}"
                 )
             if brain_name in trainer_config:
                 _brain_key = brain_name
@@ -241,28 +230,22 @@ class TrainerController(object):
                 )
             else:
                 raise UnityEnvironmentException(
-                    "The trainer config contains an unknown trainer type for brain {}".format(
-                        brain_name
-                    )
+                    f"The trainer config contains an unknown trainer type for brain {brain_name}"
                 )
 
     def _load_config(self):
         try:
             with open(self.trainer_config_path) as data_file:
-                trainer_config = yaml.load(data_file)
+                trainer_config = yaml.safe_load(data_file)
                 return trainer_config
-        except IOError:
+        except OSError:
             raise UnityEnvironmentException(
-                """Parameter file could not be found here {}.
-                                            Will use default Hyper parameters""".format(
-                    self.trainer_config_path
-                )
+                f"""Parameter file could not be found here {self.trainer_config_path}.
+                                            Will use default Hyper parameters"""
             )
         except UnicodeDecodeError:
             raise UnityEnvironmentException(
-                "There was an error decoding Trainer Config from this path : {}".format(
-                    self.trainer_config_path
-                )
+                f"There was an error decoding Trainer Config from this path : {self.trainer_config_path}"
             )
 
     @staticmethod
@@ -270,12 +253,10 @@ class TrainerController(object):
         try:
             if not os.path.exists(model_path):
                 os.makedirs(model_path)
-        except Exception:
+        except OSError:
             raise UnityEnvironmentException(
-                "The folder {} containing the generated model could not be accessed."
-                " Please make sure the permissions are set correctly.".format(
-                    model_path
-                )
+                f"The folder {model_path} containing the generated model could not be accessed."
+                " Please make sure the permissions are set correctly."
             )
 
     def start_learning(self):
@@ -287,7 +268,7 @@ class TrainerController(object):
 
         with tf.Session() as sess:
             self._initialize_trainers(trainer_config, sess)
-            for k, t in self.trainers.items():
+            for t in self.trainers.values():
                 self.logger.info(t)
             init = tf.global_variables_initializer()
             saver = tf.train.Saver(max_to_keep=self.keep_checkpoints)
@@ -297,8 +278,8 @@ class TrainerController(object):
                 ckpt = tf.train.get_checkpoint_state(self.model_path)
                 if ckpt is None:
                     self.logger.info(
-                        "The model {0} could not be found. Make sure you specified the right "
-                        "--run-id".format(self.model_path)
+                        f"The model {self.model_path} could not be found. Make sure you specified the right "
+                        "--run-id"
                     )
                 saver.restore(sess, ckpt.model_checkpoint_path)
             else:
@@ -313,12 +294,7 @@ class TrainerController(object):
                     )
             try:
                 while (
-                    any(
-                        [
-                            t.get_step <= t.get_max_steps
-                            for k, t in self.trainers.items()
-                        ]
-                    )
+                    any(t.get_step <= t.get_max_steps for t in self.trainers.values())
                     or not self.train_model
                 ):
                     if self.env.global_done:
@@ -386,7 +362,6 @@ class TrainerController(object):
                         "Learning was interrupted. Please wait while the graph is generated."
                     )
                     self._save_model(sess, steps=global_step, saver=saver)
-                pass
         self.env.close()
         if self.train_model:
             self._export_graph()

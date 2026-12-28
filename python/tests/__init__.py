@@ -1,2 +1,1 @@
-from unityagents import *
-from unitytrainers import *
+"""Unity client and optional trainer tests."""

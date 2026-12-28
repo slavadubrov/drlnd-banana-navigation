@@ -1,14 +1,13 @@
 import logging
 
-from communicator_objects import UnityOutput, UnityInput
+from communicator_objects import UnityInput, UnityOutput
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("unityagents")
 
 
-class Communicator(object):
-    def __init__(self, worker_id=0,
-                 base_port=5005):
+class Communicator:
+    def __init__(self, worker_id=0, base_port=5005):
         """
         Python side of the communication. Must be used in pair with the right Unity Communicator equivalent.
 
@@ -34,4 +33,3 @@ class Communicator(object):
         """
         Sends a shutdown signal to the unity environment, and closes the connection.
         """
-

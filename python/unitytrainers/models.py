@@ -1,13 +1,13 @@
 import logging
 
 import numpy as np
-import tensorflow as tf
-import tensorflow.contrib.layers as c_layers
+
+from unitytrainers.tf_compat import tf
 
 logger = logging.getLogger("unityagents")
 
 
-class LearningModel(object):
+class LearningModel:
     def __init__(self, m_size, normalize, use_recurrent, brain):
         self.brain = brain
         self.vector_in = None
@@ -149,8 +149,8 @@ class LearningModel(object):
                     h_size,
                     activation=activation,
                     reuse=reuse,
-                    name="hidden_{}".format(i),
-                    kernel_initializer=c_layers.variance_scaling_initializer(1.0),
+                    name=f"hidden_{i}",
+                    kernel_initializer=tf.variance_scaling_initializer(1.0),
                 )
         return hidden
 
@@ -186,7 +186,7 @@ class LearningModel(object):
                 reuse=reuse,
                 name="conv_2",
             )
-            hidden = c_layers.flatten(conv2)
+            hidden = tf.layers.flatten(conv2)
 
         with tf.variable_scope(scope + "/" + "flat_encoding"):
             hidden_flat = self.create_continuous_observation_encoder(
@@ -220,7 +220,7 @@ class LearningModel(object):
                     use_bias=False,
                     activation=activation,
                     reuse=reuse,
-                    name="hidden_{}".format(i),
+                    name=f"hidden_{i}",
                 )
         return hidden
 
@@ -254,7 +254,7 @@ class LearningModel(object):
                         h_size,
                         activation_fn,
                         num_layers,
-                        "main_graph_{}_encoder{}".format(i, j),
+                        f"main_graph_{i}_encoder{j}",
                         False,
                     )
                     visual_encoders.append(encoded_visual)
@@ -266,7 +266,7 @@ class LearningModel(object):
                         h_size,
                         activation_fn,
                         num_layers,
-                        "main_graph_{}".format(i),
+                        f"main_graph_{i}",
                         False,
                     )
                 else:
@@ -276,21 +276,17 @@ class LearningModel(object):
                         h_size,
                         activation_fn,
                         num_layers,
-                        "main_graph_{}".format(i),
+                        f"main_graph_{i}",
                         False,
                     )
-            if hidden_state is not None and hidden_visual is not None:
-                final_hidden = tf.concat([hidden_visual, hidden_state], axis=1)
-            elif hidden_state is None and hidden_visual is not None:
-                final_hidden = hidden_visual
-            elif hidden_state is not None and hidden_visual is None:
-                final_hidden = hidden_state
-            else:
-                raise Exception(
-                    "No valid network configuration possible. "
-                    "There are no states or observations in this brain"
-                )
-            final_hiddens.append(final_hidden)
+            streams = [
+                stream for stream in (hidden_visual, hidden_state) if stream is not None
+            ]
+            if not streams:
+                raise ValueError("There are no states or observations in this brain.")
+            final_hiddens.append(
+                tf.concat(streams, axis=1) if len(streams) > 1 else streams[0]
+            )
         return final_hiddens
 
     @staticmethod
@@ -308,8 +304,8 @@ class LearningModel(object):
         memory_in = tf.reshape(memory_in[:, :], [-1, m_size])
         _half_point = int(m_size / 2)
         with tf.variable_scope(name):
-            rnn_cell = tf.contrib.rnn.BasicLSTMCell(_half_point)
-            lstm_vector_in = tf.contrib.rnn.LSTMStateTuple(
+            rnn_cell = tf.nn.rnn_cell.BasicLSTMCell(_half_point)
+            lstm_vector_in = tf.nn.rnn_cell.LSTMStateTuple(
                 memory_in[:, :_half_point], memory_in[:, _half_point:]
             )
             recurrent_output, lstm_state_out = tf.nn.dynamic_rnn(
@@ -351,7 +347,7 @@ class LearningModel(object):
             self.a_size,
             activation=None,
             use_bias=False,
-            kernel_initializer=c_layers.variance_scaling_initializer(factor=0.01),
+            kernel_initializer=tf.variance_scaling_initializer(scale=0.01),
         )
 
         self.all_probs = tf.nn.softmax(self.policy, name="action_probs")
@@ -418,7 +414,7 @@ class LearningModel(object):
             hidden_policy,
             self.a_size,
             activation=None,
-            kernel_initializer=c_layers.variance_scaling_initializer(factor=0.01),
+            kernel_initializer=tf.variance_scaling_initializer(scale=0.01),
         )
 
         log_sigma_sq = tf.get_variable(

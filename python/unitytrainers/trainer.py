@@ -1,10 +1,10 @@
 # # Unity ML-Agents Toolkit
 import logging
 
-import tensorflow as tf
 import numpy as np
+from unityagents import AllBrainInfo, UnityException
 
-from unityagents import UnityException, AllBrainInfo
+from unitytrainers.tf_compat import tf
 
 logger = logging.getLogger("unityagents")
 
@@ -14,10 +14,8 @@ class UnityTrainerException(UnityException):
     Related to errors with the Trainer.
     """
 
-    pass
 
-
-class Trainer(object):
+class Trainer:
     """This class is the abstract class for the unitytrainers"""
 
     def __init__(self, sess, env, brain_name, trainer_parameters, training):
@@ -159,15 +157,13 @@ class Trainer(object):
                 )
             else:
                 logger.info(
-                    " {}: Step: {}. No episode was completed since last summary.".format(
-                        self.brain_name, self.get_step
-                    )
+                    f" {self.brain_name}: Step: {self.get_step}. No episode was completed since last summary."
                 )
             summary = tf.Summary()
             for key in self.stats:
                 if len(self.stats[key]) > 0:
                     stat_mean = float(np.mean(self.stats[key]))
-                    summary.value.add(tag="Info/{}".format(key), simple_value=stat_mean)
+                    summary.value.add(tag=f"Info/{key}", simple_value=stat_mean)
                     self.stats[key] = []
             summary.value.add(tag="Info/Lesson", simple_value=lesson_number)
             self.summary_writer.add_summary(summary, self.get_step)
@@ -184,13 +180,12 @@ class Trainer(object):
             s_op = tf.summary.text(
                 key,
                 tf.convert_to_tensor(
-                    ([[str(x), str(input_dict[x])] for x in input_dict])
+                    [[str(x), str(input_dict[x])] for x in input_dict]
                 ),
             )
             s = self.sess.run(s_op)
             self.summary_writer.add_summary(s, self.get_step)
-        except:
+        except (ValueError, tf.errors.OpError):
             logger.info(
                 "Cannot write text summary for Tensorboard. Tensorflow version must be r1.2 or above."
             )
-            pass

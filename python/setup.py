@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 
-from setuptools import setup, Command, find_packages
+from pathlib import Path
 
+from setuptools import find_packages, setup
 
-with open("requirements.txt") as f:
-    required = f.read().splitlines()
+required = Path(__file__).with_name("requirements.txt").read_text().splitlines()
 
 setup(
     name="unityagents",
@@ -14,7 +14,8 @@ setup(
     author="Unity Technologies",
     author_email="ML-Agents@unity3d.com",
     url="https://github.com/Unity-Technologies/ml-agents",
-    packages=find_packages(),
+    packages=find_packages(exclude=["tests"]),
+    python_requires=">=3.12",
     install_requires=required,
     long_description=(
         "Unity Machine Learning Agents allows researchers and developers "

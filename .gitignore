@@ -5,3 +5,6 @@
 __pycache__/
 .DS_Store
 *.log
+/python/build/
+/python/*.egg-info/
+.venv-trainers/

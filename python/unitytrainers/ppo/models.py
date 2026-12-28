@@ -1,7 +1,7 @@
 import logging
 
-import tensorflow as tf
 from unitytrainers.models import LearningModel
+from unitytrainers.tf_compat import tf
 
 logger = logging.getLogger("unityagents")
 
@@ -40,8 +40,7 @@ class PPOModel(LearningModel):
         """
         LearningModel.__init__(self, m_size, normalize, use_recurrent, brain)
         self.use_curiosity = use_curiosity
-        if num_layers < 1:
-            num_layers = 1
+        num_layers = max(num_layers, 1)
         self.last_reward, self.new_reward, self.update_reward = (
             self.create_reward_encoder()
         )
@@ -80,7 +79,7 @@ class PPOModel(LearningModel):
     def create_curiosity_encoders(self):
         """
         Creates state encoders for current and future observations.
-        Used for implementation of ﻿Curiosity-driven Exploration by Self-supervised Prediction
+        Used for implementation of Curiosity-driven Exploration by Self-supervised Prediction
         See https://arxiv.org/abs/1705.05363 for more details.
         :return: current and future state encoder tensors.
         """
@@ -105,7 +104,7 @@ class PPOModel(LearningModel):
                     self.curiosity_enc_size,
                     self.swish,
                     1,
-                    "stream_{}_visual_obs_encoder".format(i),
+                    f"stream_{i}_visual_obs_encoder",
                     False,
                 )
 
@@ -114,7 +113,7 @@ class PPOModel(LearningModel):
                     self.curiosity_enc_size,
                     self.swish,
                     1,
-                    "stream_{}_visual_obs_encoder".format(i),
+                    f"stream_{i}_visual_obs_encoder",
                     True,
                 )
                 visual_encoders.append(encoded_visual)

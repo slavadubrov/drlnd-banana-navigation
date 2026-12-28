@@ -1,6 +1,5 @@
-import tensorflow as tf
-import tensorflow.contrib.layers as c_layers
 from unitytrainers.models import LearningModel
+from unitytrainers.tf_compat import tf
 
 
 class BehavioralCloningModel(LearningModel):
@@ -40,7 +39,7 @@ class BehavioralCloningModel(LearningModel):
             activation=None,
             use_bias=False,
             name="pre_action",
-            kernel_initializer=c_layers.variance_scaling_initializer(factor=0.01),
+            kernel_initializer=tf.variance_scaling_initializer(scale=0.01),
         )
 
         if brain.vector_action_space_type == "discrete":

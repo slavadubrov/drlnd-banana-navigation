@@ -6,12 +6,12 @@ import logging
 import os
 
 import numpy as np
-import tensorflow as tf
-
 from unityagents import AllBrainInfo
+
 from unitytrainers.bc.models import BehavioralCloningModel
 from unitytrainers.buffer import Buffer
-from unitytrainers.trainer import UnityTrainerException, Trainer
+from unitytrainers.tf_compat import tf
+from unitytrainers.trainer import Trainer, UnityTrainerException
 
 logger = logging.getLogger("unityagents")
 
@@ -45,13 +45,11 @@ class BehavioralCloningTrainer(Trainer):
         for k in self.param_keys:
             if k not in trainer_parameters:
                 raise UnityTrainerException(
-                    "The hyperparameter {0} could not be found for the Imitation trainer of "
-                    "brain {1}.".format(k, brain_name)
+                    f"The hyperparameter {k} could not be found for the Imitation trainer of "
+                    f"brain {brain_name}."
                 )
 
-        super(BehavioralCloningTrainer, self).__init__(
-            sess, env, brain_name, trainer_parameters, training
-        )
+        super().__init__(sess, env, brain_name, trainer_parameters, training)
 
         self.variable_scope = trainer_parameters["graph_scope"]
         self.brain_to_imitate = trainer_parameters["brain_to_imitate"]
@@ -106,16 +104,11 @@ class BehavioralCloningTrainer(Trainer):
 
     def __str__(self):
 
-        return (
-            """Hyperparameters for the Imitation Trainer of brain {0}: \n{1}""".format(
-                self.brain_name,
-                "\n".join(
-                    [
-                        "\t{0}:\t{1}".format(x, self.trainer_parameters[x])
-                        for x in self.param_keys
-                    ]
-                ),
-            )
+        return """Hyperparameters for the Imitation Trainer of brain {}: \n{}""".format(
+            self.brain_name,
+            "\n".join(
+                [f"\t{x}:\t{self.trainer_parameters[x]}" for x in self.param_keys]
+            ),
         )
 
     @property
@@ -164,7 +157,6 @@ class BehavioralCloningTrainer(Trainer):
         Increment the step count of the trainer and Updates the last reward
         """
         self.sess.run(self.model.increment_step)
-        return
 
     def take_action(self, all_brain_info: AllBrainInfo):
         """
@@ -218,7 +210,7 @@ class BehavioralCloningTrainer(Trainer):
                 idx = stored_info_teacher.agents.index(agent_id)
                 next_idx = next_info_teacher.agents.index(agent_id)
                 if stored_info_teacher.text_observations[idx] != "":
-                    info_teacher_record, info_teacher_reset = (
+                    info_teacher_record, _ = (
                         stored_info_teacher.text_observations[idx].lower().split(",")
                     )
                     next_info_teacher_record, next_info_teacher_reset = (
@@ -228,32 +220,31 @@ class BehavioralCloningTrainer(Trainer):
                         self.training_buffer.reset_update_buffer()
                 else:
                     info_teacher_record, next_info_teacher_record = "true", "true"
-                if info_teacher_record == "true" and next_info_teacher_record == "true":
-                    if not stored_info_teacher.local_done[idx]:
-                        if self.use_visual_observations:
-                            for i, _ in enumerate(
-                                stored_info_teacher.visual_observations
-                            ):
-                                self.training_buffer[agent_id][
-                                    "visual_observations%d" % i
-                                ].append(
-                                    stored_info_teacher.visual_observations[i][idx]
-                                )
-                        if self.use_vector_observations:
+                if (
+                    info_teacher_record == "true"
+                    and next_info_teacher_record == "true"
+                    and not stored_info_teacher.local_done[idx]
+                ):
+                    if self.use_visual_observations:
+                        for i, _ in enumerate(stored_info_teacher.visual_observations):
                             self.training_buffer[agent_id][
-                                "vector_observations"
-                            ].append(stored_info_teacher.vector_observations[idx])
-                        if self.use_recurrent:
-                            if stored_info_teacher.memories.shape[1] == 0:
-                                stored_info_teacher.memories = np.zeros(
-                                    (len(stored_info_teacher.agents), self.m_size)
-                                )
-                            self.training_buffer[agent_id]["memory"].append(
-                                stored_info_teacher.memories[idx]
-                            )
-                        self.training_buffer[agent_id]["actions"].append(
-                            next_info_teacher.previous_vector_actions[next_idx]
+                                f"visual_observations{i}"
+                            ].append(stored_info_teacher.visual_observations[i][idx])
+                    if self.use_vector_observations:
+                        self.training_buffer[agent_id]["vector_observations"].append(
+                            stored_info_teacher.vector_observations[idx]
                         )
+                    if self.use_recurrent:
+                        if stored_info_teacher.memories.shape[1] == 0:
+                            stored_info_teacher.memories = np.zeros(
+                                (len(stored_info_teacher.agents), self.m_size)
+                            )
+                        self.training_buffer[agent_id]["memory"].append(
+                            stored_info_teacher.memories[idx]
+                        )
+                    self.training_buffer[agent_id]["actions"].append(
+                        next_info_teacher.previous_vector_actions[next_idx]
+                    )
         info_student = curr_info[self.brain_name]
         next_info_student = next_info[self.brain_name]
         for agent_id in info_student.agents:
@@ -369,7 +360,7 @@ class BehavioralCloningTrainer(Trainer):
                     )
             if self.use_visual_observations:
                 for i, _ in enumerate(self.model.visual_in):
-                    _obs = np.array(_buffer["visual_observations%d" % i][start:end])
+                    _obs = np.array(_buffer[f"visual_observations{i}"][start:end])
                     feed_dict[self.model.visual_in[i]] = _obs
             if self.use_recurrent:
                 feed_dict[self.model.memory_in] = np.zeros(

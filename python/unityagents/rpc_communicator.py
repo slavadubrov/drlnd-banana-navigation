@@ -1,21 +1,26 @@
 import logging
-import grpc
-
-from multiprocessing import Pipe
 from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import Pipe
+
+import grpc
+from communicator_objects import (
+    UnityInput,
+    UnityMessage,
+    UnityOutput,
+    UnityToExternalServicer,
+    add_UnityToExternalServicer_to_server,
+)
 
 from .communicator import Communicator
-from communicator_objects import UnityToExternalServicer, add_UnityToExternalServicer_to_server
-from communicator_objects import UnityMessage, UnityInput, UnityOutput
 from .exception import UnityTimeOutException
-
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("unityagents")
 
 
 class UnityToExternalServicerImplementation(UnityToExternalServicer):
-    parent_conn, child_conn = Pipe()
+    def __init__(self):
+        self.parent_conn, self.child_conn = Pipe()
 
     def Initialize(self, request, context):
         self.child_conn.send(request)
@@ -27,8 +32,7 @@ class UnityToExternalServicerImplementation(UnityToExternalServicer):
 
 
 class RpcCommunicator(Communicator):
-    def __init__(self, worker_id=0,
-                 base_port=5005):
+    def __init__(self, worker_id=0, base_port=5005):
         """
         Python side of the grpc communication. Python is the server and Unity the client
 
@@ -48,19 +52,21 @@ class RpcCommunicator(Communicator):
             self.server = grpc.server(ThreadPoolExecutor(max_workers=10))
             self.unity_to_external = UnityToExternalServicerImplementation()
             add_UnityToExternalServicer_to_server(self.unity_to_external, self.server)
-            self.server.add_insecure_port('[::]:'+str(self.port))
+            self.server.add_insecure_port("127.0.0.1:" + str(self.port))
             self.server.start()
-        except :
+        except (OSError, RuntimeError):
             raise UnityTimeOutException(
-                "Couldn't start socket communication because worker number {} is still in use. "
+                f"Couldn't start socket communication because worker number {self.worker_id!s} is still in use. "
                 "You may need to manually close a previously opened environment "
-                "or use a different worker number.".format(str(self.worker_id)))
+                "or use a different worker number."
+            )
         if not self.unity_to_external.parent_conn.poll(30):
             raise UnityTimeOutException(
                 "The Unity environment took too long to respond. Make sure that :\n"
                 "\t The environment does not need user interaction to launch\n"
                 "\t The Academy and the External Brain(s) are attached to objects in the Scene\n"
-                "\t The environment and the Python interface have compatible versions.")
+                "\t The environment and the Python interface have compatible versions."
+            )
         aca_param = self.unity_to_external.parent_conn.recv().unity_output
         self.is_open = True
         message = UnityMessage()
@@ -91,7 +97,3 @@ class RpcCommunicator(Communicator):
             self.unity_to_external.parent_conn.close()
             self.server.stop(False)
             self.is_open = False
-
-
-
-

@@ -1,13 +1,12 @@
 import json
+import logging
 
 from .exception import UnityEnvironmentException
-
-import logging
 
 logger = logging.getLogger("unityagents")
 
 
-class Curriculum(object):
+class Curriculum:
     def __init__(self, location, default_reset_parameters):
         """
         Initializes a Curriculum object.
@@ -23,31 +22,41 @@ class Curriculum(object):
             try:
                 with open(location) as data_file:
                     self.data = json.load(data_file)
-            except IOError:
+            except OSError:
                 raise UnityEnvironmentException(
-                    "The file {0} could not be found.".format(location))
+                    f"The file {location} could not be found."
+                )
             except UnicodeDecodeError:
-                raise UnityEnvironmentException("There was an error decoding {}".format(location))
+                raise UnityEnvironmentException(
+                    f"There was an error decoding {location}"
+                )
             self.smoothing_value = 0
-            for key in ['parameters', 'measure', 'thresholds',
-                        'min_lesson_length', 'signal_smoothing']:
+            for key in [
+                "parameters",
+                "measure",
+                "thresholds",
+                "min_lesson_length",
+                "signal_smoothing",
+            ]:
                 if key not in self.data:
-                    raise UnityEnvironmentException("{0} does not contain a "
-                                                    "{1} field.".format(location, key))
-            parameters = self.data['parameters']
-            self.measure_type = self.data['measure']
-            self.max_lesson_number = len(self.data['thresholds'])
+                    raise UnityEnvironmentException(
+                        f"{location} does not contain a {key} field."
+                    )
+            parameters = self.data["parameters"]
+            self.measure_type = self.data["measure"]
+            self.max_lesson_number = len(self.data["thresholds"])
             for key in parameters:
                 if key not in default_reset_parameters:
                     raise UnityEnvironmentException(
-                        "The parameter {0} in Curriculum {1} is not present in "
-                        "the Environment".format(key, location))
+                        f"The parameter {key} in Curriculum {location} is not present in "
+                        "the Environment"
+                    )
             for key in parameters:
                 if len(parameters[key]) != self.max_lesson_number + 1:
                     raise UnityEnvironmentException(
-                        "The parameter {0} in Curriculum {1} must have {2} values "
-                        "but {3} were found".format(key, location,
-                                                    self.max_lesson_number + 1, len(parameters[key])))
+                        f"The parameter {key} in Curriculum {location} must have {self.max_lesson_number + 1} values "
+                        f"but {len(parameters[key])} were found"
+                    )
         self.set_lesson_number(0)
 
     @property
@@ -73,18 +82,23 @@ class Curriculum(object):
             progress = self.smoothing_value * 0.25 + 0.75 * progress
             self.smoothing_value = progress
         self.lesson_length += 1
-        if self.lesson_number < self.max_lesson_number:
-            if ((progress > self.data['thresholds'][self.lesson_number]) and
-                    (self.lesson_length > self.data['min_lesson_length'])):
-                self.lesson_length = 0
-                self.lesson_number += 1
-                config = {}
-                parameters = self.data["parameters"]
-                for key in parameters:
-                    config[key] = parameters[key][self.lesson_number]
-                logger.info("\nLesson changed. Now in Lesson {0} : \t{1}"
-                            .format(self.lesson_number,
-                                    ', '.join([str(x) + ' -> ' + str(config[x]) for x in config])))
+        if (
+            self.lesson_number < self.max_lesson_number
+            and (progress > self.data["thresholds"][self.lesson_number])
+            and (self.lesson_length > self.data["min_lesson_length"])
+        ):
+            self.lesson_length = 0
+            self.lesson_number += 1
+            config = {}
+            parameters = self.data["parameters"]
+            for key in parameters:
+                config[key] = parameters[key][self.lesson_number]
+            logger.info(
+                "\nLesson changed. Now in Lesson {} : \t{}".format(
+                    self.lesson_number,
+                    ", ".join([str(x) + " -> " + str(config[x]) for x in config]),
+                )
+            )
 
     def get_config(self, lesson=None):
         """

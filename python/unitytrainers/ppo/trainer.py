@@ -6,12 +6,12 @@ import logging
 import os
 
 import numpy as np
-import tensorflow as tf
-
 from unityagents import AllBrainInfo, BrainInfo
+
 from unitytrainers.buffer import Buffer
 from unitytrainers.ppo.models import PPOModel
-from unitytrainers.trainer import UnityTrainerException, Trainer
+from unitytrainers.tf_compat import tf
+from unitytrainers.trainer import Trainer, UnityTrainerException
 
 logger = logging.getLogger("unityagents")
 
@@ -55,13 +55,11 @@ class PPOTrainer(Trainer):
         for k in self.param_keys:
             if k not in trainer_parameters:
                 raise UnityTrainerException(
-                    "The hyperparameter {0} could not be found for the PPO trainer of "
-                    "brain {1}.".format(k, brain_name)
+                    f"The hyperparameter {k} could not be found for the PPO trainer of "
+                    f"brain {brain_name}."
                 )
 
-        super(PPOTrainer, self).__init__(
-            sess, env, brain_name, trainer_parameters, training
-        )
+        super().__init__(sess, env, brain_name, trainer_parameters, training)
 
         self.use_recurrent = trainer_parameters["use_recurrent"]
         self.use_curiosity = bool(trainer_parameters["use_curiosity"])
@@ -74,15 +72,11 @@ class PPOTrainer(Trainer):
             self.sequence_length = trainer_parameters["sequence_length"]
             if self.m_size == 0:
                 raise UnityTrainerException(
-                    "The memory size for brain {0} is 0 even though the trainer uses recurrent.".format(
-                        brain_name
-                    )
+                    f"The memory size for brain {brain_name} is 0 even though the trainer uses recurrent."
                 )
             elif self.m_size % 4 != 0:
                 raise UnityTrainerException(
-                    "The memory size for brain {0} is {1} but it must be divisible by 4.".format(
-                        brain_name, self.m_size
-                    )
+                    f"The memory size for brain {brain_name} is {self.m_size} but it must be divisible by 4."
                 )
 
         self.variable_scope = trainer_parameters["graph_scope"]
@@ -159,13 +153,10 @@ class PPOTrainer(Trainer):
             )
 
     def __str__(self):
-        return """Hyperparameters for the PPO Trainer of brain {0}: \n{1}""".format(
+        return """Hyperparameters for the PPO Trainer of brain {}: \n{}""".format(
             self.brain_name,
             "\n".join(
-                [
-                    "\t{0}:\t{1}".format(x, self.trainer_parameters[x])
-                    for x in self.param_keys
-                ]
+                [f"\t{x}:\t{self.trainer_parameters[x]}" for x in self.param_keys]
             ),
         )
 
@@ -432,11 +423,11 @@ class PPOTrainer(Trainer):
                 if not stored_info.local_done[idx]:
                     if self.use_visual_obs:
                         for i, _ in enumerate(stored_info.visual_observations):
-                            self.training_buffer[agent_id]["visual_obs%d" % i].append(
+                            self.training_buffer[agent_id][f"visual_obs{i}"].append(
                                 stored_info.visual_observations[i][idx]
                             )
                             self.training_buffer[agent_id][
-                                "next_visual_obs%d" % i
+                                f"next_visual_obs{i}"
                             ].append(next_info.visual_observations[i][idx])
                     if self.use_vector_obs:
                         self.training_buffer[agent_id]["vector_obs"].append(
@@ -655,7 +646,7 @@ class PPOTrainer(Trainer):
                             ).reshape([-1, self.brain.num_stacked_vector_observations])
                 if self.use_visual_obs:
                     for i, _ in enumerate(self.model.visual_in):
-                        _obs = np.array(buffer["visual_obs%d" % i][start:end])
+                        _obs = np.array(buffer[f"visual_obs{i}"][start:end])
                         if self.sequence_length > 1 and self.use_recurrent:
                             (_batch, _seq, _w, _h, _c) = _obs.shape
                             feed_dict[self.model.visual_in[i]] = _obs.reshape(
@@ -665,7 +656,7 @@ class PPOTrainer(Trainer):
                             feed_dict[self.model.visual_in[i]] = _obs
                     if self.use_curiosity:
                         for i, _ in enumerate(self.model.visual_in):
-                            _obs = np.array(buffer["next_visual_obs%d" % i][start:end])
+                            _obs = np.array(buffer[f"next_visual_obs{i}"][start:end])
                             if self.sequence_length > 1 and self.use_recurrent:
                                 (_batch, _seq, _w, _h, _c) = _obs.shape
                                 feed_dict[self.model.next_visual_in[i]] = _obs.reshape(
@@ -710,7 +701,7 @@ def discount_rewards(r, gamma=0.99, value_next=0.0):
     """
     discounted_r = np.zeros_like(r)
     running_add = value_next
-    for t in reversed(range(0, r.size)):
+    for t in reversed(range(r.size)):
         running_add = running_add * gamma + r[t]
         discounted_r[t] = running_add
     return discounted_r

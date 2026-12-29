@@ -2,18 +2,34 @@
 name = "drlnd-banana-navigation"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["torch>=2.6", "requests", "numpy", "matplotlib", "pillow", "unityagents", "scipy", "pandas"]
-
-[project.optional-dependencies]
-trainers = ["tensorflow>=2.20; python_version < '3.14'", "tf-keras>=2.20; python_version < '3.14'"]
+dependencies = ["torch>=2.6", "requests", "numpy", "matplotlib", "unityagents"]
 
 [dependency-groups]
-dev = ["ruff", "pyrefly", "skylos", "pytest", "grpcio-tools"]
+dev = ["ruff", "pyrefly", "skylos", "pytest"]
 
 [tool.uv]
 exclude-newer = "7 days"
 
-
 [tool.uv.sources]
 unityagents = { path = "python", editable = true }
-pillow = { git = "https://github.com/python-pillow/Pillow.git", rev = "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08" }
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["python"] # Unity's client keeps its own style
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.skylos]
+# Local files that are not in Git.
+exclude = [".env", ".env.*", ".skylos"]
+# Pyrefly checks the types here, and there is no pre-commit file.
+ignore = ["SKY-R101", "SKY-R104"]
+
+[tool.skylos.gate]
+max_high = 0
+max_quality = 100000 # complexity and style findings are advice
+# One accepted: GHSA-rr9w-vmjp-9cg9 in Pillow's ImageMath, which this project does not call.
+# Pillow 13.0.0 is the newest release. Set this to 0 when a fixed release is out.
+max_dependency_vulnerabilities = 1

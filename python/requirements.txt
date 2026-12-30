@@ -2,5 +2,4 @@ numpy
 grpcio>=1.86.1
 protobuf>=7.35.1
 Pillow
-docopt
 pyyaml

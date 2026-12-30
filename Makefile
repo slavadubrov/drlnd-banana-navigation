@@ -1,31 +1,28 @@
-TRAINERS = UV_PROJECT_ENVIRONMENT="$(or $(UV_PROJECT_ENVIRONMENT),.venv)-trainers" uv run --locked --python 3.12 --extra trainers
+.DEFAULT_GOAL := help
+.PHONY: help setup format lint types scan test check
 
-.PHONY: test-trainers setup format lint types scan test check
+help: ## List the targets
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9_-]+:.*## / {printf "  %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-setup:
+setup: ## Install the locked packages
 	uv sync --locked
 
-format:
+format: ## Sort imports, apply safe fixes, format
 	uv run --locked ruff check --fix .
 	uv run --locked ruff format .
 
-lint:
+lint: ## Ruff
 	uv run --locked ruff check .
 	uv run --locked ruff format --check .
 
-types:
-	$(TRAINERS) pyrefly check --search-path . --search-path python
+types: ## Pyrefly
+	uv run --locked pyrefly check --search-path . --search-path python
 
-scan:
+scan: ## Skylos: secrets, security findings, vulnerable dependencies
 	SKYLOS_NO_TELEMETRY=1 uv run --locked skylos . -a --gate --no-upload --no-clipboard --format concise
 
-test:
-	uv run --locked python -m compileall -q dqn_agent.py model.py python workspace_utils.py
+test: ## Tests of the agent, without Unity
 	uv run --locked python -m unittest discover -s tests
+	uv run --locked python -m pytest -q python/tests
 
-	uv run --locked python -m pytest -q python/tests/test_unityagents.py
-
-test-trainers:
-	$(TRAINERS) python -m pytest -q python/tests/test_bc.py python/tests/test_ppo.py python/tests/test_unitytrainers.py
-
-check: lint types scan test test-trainers
+check: lint types scan test ## Everything above; run it before a commit

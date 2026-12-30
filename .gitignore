@@ -7,4 +7,3 @@ __pycache__/
 *.log
 /python/build/
 /python/*.egg-info/
-.venv-trainers/
